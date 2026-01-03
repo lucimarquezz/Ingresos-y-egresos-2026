@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galletas Lunea - Gestión 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .paid { background-color: #d1fae5; color: #065f46; border: 1px solid #059669; }
+        .pending { background-color: #fee2e2; color: #991b1b; border: 1px solid #dc2626; }
+        .img-preview { width: 45px; height: 45px; object-fit: cover; border-radius: 6px; cursor: pointer; }
+        #modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); justify-content: center; align-items: center; }
+    </style>
+</head>
+<body class="bg-stone-100 min-h-screen">
+
+    <div id="modal" onclick="this.style.display='none'">
+        <img id="imgFull" src="" class="max-w-[90%] max-h-[90%] rounded shadow-2xl">
+    </div>
+
+    <nav class="bg-indigo-900 text-white shadow-xl p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <h1 class="font-black text-2xl tracking-tighter">🌙 GALLETAS LUNEA</h1>
+            <div class="flex gap-2 bg-indigo-800 p-1 rounded-lg text-sm font-bold">
+                <button onclick="openTab('ventas')" class="px-4 py-2 rounded hover:bg-indigo-600 transition">VENTAS</button>
+                <button onclick="openTab('pedidos')" class="px-4 py-2 rounded hover:bg-indigo-600 transition">PEDIDOS</button>
+                <button onclick="openTab('inventario')" class="px-4 py-2 rounded hover:bg-indigo-600 transition">INVENTARIO</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto mt-6 p-4">
+        
+        <section id="ventas" class="tab-content active">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-bold text-indigo-900">Registro de Ventas Rápidas</h2>
+                    <div class="bg-indigo-50 px-4 py-2 rounded-xl border border-indigo-100 text-center">
+                        <label class="block text-[10px] font-bold text-indigo-400 uppercase">Precio Unitario Configurado</label>
+                        <span class="text-indigo-900 font-black">$</span>
+                        <input type="number" id="globalPrice" step="0.1" class="w-16 bg-transparent font-black text-indigo-900 outline-none" onchange="savePrice()">
+                    </div>
+                </div>
+                
+                <form id="ventaForm" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8 p-4 bg-stone-50 rounded-xl">
+                    <input type="text" id="v_nombre" placeholder="Nombre Comprador" class="p-3 border rounded-lg outline-none focus:ring-2 ring-indigo-200" required>
+                    <input type="number" id="v_cant" placeholder="Cantidad" class="p-3 border rounded-lg outline-none focus:ring-2 ring-indigo-200" required>
+                    <select id="v_pago" class="p-3 border rounded-lg outline-none">
+                        <option value="Pendiente">Pendiente</option>
+                        <option value="Pagado">Pagado</option>
+                    </select>
+                    <button type="submit" class="bg-indigo-600 text-white font-bold py-3 rounded-lg hover:bg-indigo-700 shadow-lg transition">Registrar Venta</button>
+                </form>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-stone-50 text-stone-500 uppercase text-xs tracking-widest">
+                            <tr>
+                                <th class="p-4">Comprobante</th>
+                                <th class="p-4">Cliente</th>
+                                <th class="p-4 text-center">Cant.</th>
+                                <th class="p-4">Total</th>
+                                <th class="p-4">Estado / Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="listaVentas" class="divide-y"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="pedidos" class="tab-content">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
+                <h2 class="text-xl font-bold text-indigo-900 mb-6">Guía de Producción (Pedidos Anticipados)</h2>
+                <form id="pedidoForm" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                    <input type="text" id="p_nombre" placeholder="Nombre Cliente" class="p-3 border rounded-lg shadow-sm" required>
+                    <input type="number" id="p_cant" placeholder="Cantidad de Galletas" class="p-3 border rounded-lg shadow-sm" required>
+                    <input type="date" id="p_fecha" class="p-3 border rounded-lg shadow-sm" required>
+                    <button type="submit" class="bg-indigo-600 text-white font-bold py-3 rounded-lg hover:bg-indigo-700 shadow-md col-span-full">Añadir a la Lista</button>
+                </form>
+                <div id="listaPedidos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+        </section>
+
+        <section id="inventario" class="tab-content">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
+                <h2 class="text-xl font-bold text-indigo-900 mb-6">Inventario de Insumos</h2>
+                <form id="invForm" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                    <input type="text" id="i_item" placeholder="Ingrediente" class="p-3 border rounded-lg" required>
+                    <input type="number" id="i_costo" placeholder="Precio Pagado ($)" step="0.01" class="p-3 border rounded-lg" required>
+                    <input type="text" id="i_cant" placeholder="Cantidad (Ej: 1kg)" class="p-3 border rounded-lg" required>
+                    <button type="submit" class="bg-indigo-600 text-white font-bold py-3 rounded-lg hover:bg-indigo-700 shadow-md">Añadir Insumo</button>
+                </form>
+                
+                <table class="w-full text-left mb-10">
+                    <thead class="bg-stone-50">
+                        <tr>
+                            <th class="p-4">Ingrediente</th>
+                            <th class="p-4">Costo</th>
+                            <th class="p-4">Cantidad</th>
+                            <th class="p-4">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="listaInv" class="divide-y"></tbody>
+                </table>
+
+                <div class="bg-indigo-900 text-indigo-100 p-8 rounded-3xl shadow-inner">
+                    <h3 class="text-xl font-black mb-4 flex items-center gap-2">🤖 Calculadora de Costos Lunea</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="bg-indigo-800/50 p-6 rounded-2xl border border-indigo-700">
+                            <p class="text-xs uppercase text-indigo-300 mb-1 font-bold">Inversión en Insumos</p>
+                            <p id="totalGastoInv" class="text-3xl font-black">$0.00</p>
+                        </div>
+                        <div class="bg-emerald-500 p-6 rounded-2xl shadow-lg border-b-4 border-emerald-700">
+                            <p class="text-xs uppercase text-emerald-100 mb-1 font-bold">Precio Unitario Sugerido</p>
+                            <p id="precioSugeridoIA" class="text-3xl font-black">$0.00</p>
+                            <p class="text-[10px] text-emerald-900 mt-2 font-bold leading-tight">Basado en un rendimiento estimado de 100 mini galletas por lote.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // ESTADO GLOBAL
+        let ventas = JSON.parse(localStorage.getItem('Lunea_Ventas')) || [];
+        let pedidos = JSON.parse(localStorage.getItem('Lunea_Pedidos')) || [];
+        let inventario = JSON.parse(localStorage.getItem('Lunea_Inv')) || [];
+        let unitarioPersistente = localStorage.getItem('Lunea_Precio') || "1.50";
+
+        // CONFIGURACIÓN INICIAL
+        document.getElementById('globalPrice').value = unitarioPersistente;
+
+        function openTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.getElementById(tabName).classList.add('active');
+        }
+
+        function savePrice() {
+            localStorage.setItem('Lunea_Precio', document.getElementById('globalPrice').value);
+        }
+
+        // --- VENTAS ---
+        document.getElementById('ventaForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const precioActual = parseFloat(document.getElementById('globalPrice').value);
+            const cant = parseInt(document.getElementById('v_cant').value);
+            ventas.push({
+                id: Date.now(),
+                nombre: document.getElementById('v_nombre').value,
+                cant: cant,
+                unitario: precioActual,
+                total: cant * precioActual,
+                pago: document.getElementById('v_pago').value,
+                foto: null
+            });
+            renderVentas();
+            e.target.reset();
+        });
+
+        function editVentaImg(id) {
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'image/*';
+            fileInput.onchange = e => {
+                const reader = new FileReader();
+                reader.onload = function() {
+                    ventas = ventas.map(v => v.id === id ? {...v, foto: reader.result} : v);
+                    renderVentas();
+                }
+                reader.readAsDataURL(e.target.files[0]);
+            };
+            fileInput.click();
+        }
+
+        function toggleStatusVenta(id) {
+            ventas = ventas.map(v => v.id === id ? {...v, pago: v.pago === 'Pagado' ? 'Pendiente' : 'Pagado'} : v);
+            renderVentas();
+        }
+
+        function renderVentas() {
+            localStorage.setItem('Lunea_Ventas', JSON.stringify(ventas));
+            const list = document.getElementById('listaVentas');
+            list.innerHTML = '';
+            ventas.slice().reverse().forEach(v => {
+                const imgBtn = v.foto ? 
+                    `<img src="${v.foto}" class="img-preview" onclick="showImg('${v.foto}')">` : 
+                    `<button onclick="editVentaImg(${v.id})" class="bg-stone-100 text-[10px] p-2 rounded border border-dashed border-stone-400">Subir Pago</button>`;
+                
+                list.innerHTML += `
+                    <tr class="border-b transition">
+                        <td class="p-4 text-center">${imgBtn}</td>
+                        <td class="p-4 font-bold text-stone-700">${v.nombre}</td>
+                        <td class="p-4 text-center font-mono">${v.cant}</td>
+                        <td class="p-4 font-black text-indigo-600">$${v.total.toFixed(2)}</td>
+                        <td class="p-4">
+                            <div class="flex items-center gap-2">
+                                <button onclick="toggleStatusVenta(${v.id})" class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${v.pago === 'Pagado' ? 'paid' : 'pending'}">${v.pago}</button>
+                                <button onclick="borrarItem('venta', ${v.id})" class="text-stone-300 hover:text-red-500">✕</button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        // --- PEDIDOS ---
+        document.getElementById('pedidoForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const precioActual = parseFloat(document.getElementById('globalPrice').value);
+            pedidos.push({
+                id: Date.now(),
+                nombre: document.getElementById('p_nombre').value,
+                cant: document.getElementById('p_cant').value,
+                fecha: document.getElementById('p_fecha').value,
+                total: document.getElementById('p_cant').value * precioActual,
+                estado: 'Por hacer'
+            });
+            renderPedidos();
+            e.target.reset();
+        });
+
+        function renderPedidos() {
+            localStorage.setItem('Lunea_Pedidos', JSON.stringify(pedidos));
+            const list = document.getElementById('listaPedidos');
+            list.innerHTML = '';
+            pedidos.forEach(p => {
+                list.innerHTML += `
+                    <div class="bg-white p-5 rounded-2xl border shadow-sm border-l-8 ${p.estado === 'Entregado' ? 'border-stone-200 opacity-60' : 'border-indigo-600'}">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs font-black text-indigo-400 uppercase tracking-tighter">${p.fecha}</span>
+                            <button onclick="borrarItem('pedido', ${p.id})" class="text-stone-300 hover:text-red-500">✕</button>
+                        </div>
+                        <h4 class="text-lg font-black text-stone-800 uppercase">${p.nombre}</h4>
+                        <p class="text-sm font-bold text-stone-400 mb-4">${p.cant} unidades - Total est. $${p.total.toFixed(2)}</p>
+                        <button onclick="togglePedido(${p.id})" class="w-full py-2 rounded-lg text-xs font-black uppercase transition ${p.estado === 'Entregado' ? 'bg-stone-100 text-stone-500' : 'bg-indigo-100 text-indigo-700'}">
+                            ${p.estado === 'Entregado' ? '✅ Entregado' : 'Pendiente Entrega'}
+                        </button>
+                    </div>`;
+            });
+        }
+
+        function togglePedido(id) {
+            pedidos = pedidos.map(p => p.id === id ? {...p, estado: p.estado === 'Entregado' ? 'Por hacer' : 'Entregado'} : p);
+            renderPedidos();
+        }
+
+        // --- INVENTARIO ---
+        document.getElementById('invForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            inventario.push({
+                id: Date.now(),
+                item: document.getElementById('i_item').value,
+                costo: parseFloat(document.getElementById('i_costo').value),
+                cant: document.getElementById('i_cant').value
+            });
+            renderInv();
+            e.target.reset();
+        });
+
+        function renderInv() {
+            localStorage.setItem('Lunea_Inv', JSON.stringify(inventario));
+            const list = document.getElementById('listaInv');
+            let total = 0;
+            list.innerHTML = '';
+            inventario.forEach(i => {
+                total += i.costo;
+                list.innerHTML += `
+                    <tr class="border-b">
+                        <td class="p-4 font-bold text-indigo-900">${i.item}</td>
+                        <td class="p-4 font-mono">$${i.costo.toFixed(2)}</td>
+                        <td class="p-4 text-stone-500">${i.cant}</td>
+                        <td class="p-4"><button onclick="borrarItem('inv', ${i.id})" class="text-red-300">Borrar</button></td>
+                    </tr>`;
+            });
+            document.getElementById('totalGastoInv').innerText = `$${total.toFixed(2)}`;
+            const sugerido = total > 0 ? (total / 100) * 3 : 0; // Fórmula de IA: Costo unitario * 3 para margen de 60%
+            document.getElementById('precioSugeridoIA').innerText = `$${sugerido.toFixed(2)}`;
+        }
+
+        // --- UTILIDADES ---
+        function borrarItem(tipo, id) {
+            if(!confirm('¿Estás seguro de borrar este dato?')) return;
+            if(tipo === 'venta') ventas = ventas.filter(x => x.id !== id);
+            if(tipo === 'pedido') pedidos = pedidos.filter(x => x.id !== id);
+            if(tipo === 'inv') inventario = inventario.filter(x => x.id !== id);
+            renderVentas(); renderPedidos(); renderInv();
+        }
+
+        function showImg(src) {
+            document.getElementById('imgFull').src = src;
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        // INICIO
+        renderVentas();
+        renderPedidos();
+        renderInv();
+    </script>
+</body>
+</html>
